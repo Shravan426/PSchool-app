@@ -1,0 +1,134 @@
+@page "/students"
+@using PschoolBlazor.Services
+@inject StudentService StudentService
+@inject ParentService ParentService
+@using PschoolBlazor.Models
+
+<PageTitle>Students</PageTitle>
+
+<h1>Student Management</h1>
+
+<div class="mb-3">
+    <label>Filter by Parent:</label>
+    <InputSelect T="int" @bind-Value="selectedParentId" class="form-select">
+        <option value="0">All Students</option>
+        @foreach (var parent in parents)
+        {
+            <option value="@parent.Id">@parent.Name</option>
+        }
+    </InputSelect>
+    <button class="btn btn-secondary ms-2" @onclick="LoadStudents">Filter</button>
+</div>
+
+@if (students == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th><th>Grade</th><th>Parent</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var student in students)
+            {
+                <tr>
+                    <td>@student.Name</td>
+                    <td>@student.Grade</td>
+                    <td>@student.Parent?.Name</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" @onclick="() => EditStudent(student)">Edit</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteStudent(student)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (selectedStudent != null)
+{
+    <div class="card mt-3">
+        <div class="card-body">
+            <h5>@(editing ? "Edit" : "Add") Student</h5>
+            <EditForm Model="selectedStudent" OnValidSubmit="SaveStudent">
+                <InputText @bind-Value="selectedStudent.Name" class="form-control mb-2" placeholder="Name" />
+                <InputNumber @bind-Value="selectedStudent.Grade" class="form-control mb-2" placeholder="Grade" />
+                <InputSelect T="int" @bind-Value="selectedStudent.ParentId" class="form-select mb-2">
+                    @foreach (var parent in parents)
+                    {
+                        <option value="@parent.Id">@parent.Name</option>
+                    }
+                </InputSelect>
+                <button type="submit" class="btn btn-success me-2">Save</button>
+                <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<button class="btn btn-primary mt-3" @onclick="AddNewStudent">Add New Student</button>
+
+@code {
+    private List<Student> students = new();
+    private List<Parent> parents = new();
+    private Student? selectedStudent;
+    private int selectedParentId = 0;
+    private bool editing = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        parents = await ParentService.GetParentsAsync();
+        await LoadStudents();
+    }
+
+    private async Task LoadStudents()
+    {
+        if (selectedParentId > 0)
+            students = await StudentService.GetStudentsByParentAsync(selectedParentId);
+        else
+            students = await StudentService.GetStudentsAsync();
+        StateHasChanged();  // FIX: Re-renders table after filter/load
+    }
+
+    private void AddNewStudent() 
+    {
+        selectedStudent = new Student { ParentId = parents.FirstOrDefault()?.Id ?? 0 };
+        editing = false;
+    }
+
+    private void EditStudent(Student student) 
+    {
+        selectedStudent = new Student 
+        { 
+            Id = student.Id, 
+            Name = student.Name, 
+            Grade = student.Grade, 
+            ParentId = student.ParentId,
+            Parent = student.Parent 
+        };
+        editing = true;
+    }
+
+    private void CancelEdit() => selectedStudent = null;
+
+    private async Task SaveStudent()
+    {
+        if (editing)
+            await StudentService.UpdateStudentAsync(selectedStudent!);
+        else
+            await StudentService.CreateStudentAsync(selectedStudent!);
+
+        selectedStudent = null;
+        await LoadStudents();
+    }
+
+    private async Task DeleteStudent(Student student)
+    {
+        await StudentService.DeleteStudentAsync(student.Id);
+        await LoadStudents();
+    }
+}

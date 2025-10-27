@@ -1,0 +1,99 @@
+@page "/parents"
+@using PschoolBlazor.Services
+@inject ParentService ParentService
+@using PschoolBlazor.Models
+
+<PageTitle>Parents</PageTitle>
+
+<h1>Parent Management</h1>
+
+@if (parents == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Name</th><th>Email</th><th>Phone</th><th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var parent in parents)
+            {
+                <tr>
+                    <td>@parent.Name</td>
+                    <td>@parent.Email</td>
+                    <td>@parent.Phone</td>
+                    <td>
+                        <button class="btn btn-sm btn-primary" @onclick="() => EditParent(parent)">Edit</button>
+                        <button class="btn btn-sm btn-danger" @onclick="() => DeleteParent(parent)">Delete</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@if (selectedParent != null)
+{
+    <div class="card mt-3">
+        <div class="card-body">
+            <h5>@(editing ? "Edit" : "Add") Parent</h5>
+            <EditForm Model="selectedParent" OnValidSubmit="SaveParent">
+                <InputText @bind-Value="selectedParent.Name" class="form-control mb-2" placeholder="Name" />
+                <InputText @bind-Value="selectedParent.Email" class="form-control mb-2" placeholder="Email" />
+                <InputText @bind-Value="selectedParent.Phone" class="form-control mb-2" placeholder="Phone" />
+                <button type="submit" class="btn btn-success me-2">Save</button>
+                <button type="button" class="btn btn-secondary" @onclick="CancelEdit">Cancel</button>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<button class="btn btn-primary mt-3" @onclick="AddNewParent">Add New Parent</button>
+
+@code {
+    private List<Parent> parents = new();
+    private Parent? selectedParent;
+    private bool editing = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        parents = await ParentService.GetParentsAsync();
+    }
+
+    private void AddNewParent() 
+    {
+        selectedParent = new Parent();
+        editing = false;
+    }
+
+    private void EditParent(Parent parent) 
+    {
+        selectedParent = new Parent { Id = parent.Id, Name = parent.Name, Email = parent.Email, Phone = parent.Phone };
+        editing = true;
+    }
+
+    private void CancelEdit() => selectedParent = null;
+
+    private async Task SaveParent()
+    {
+        if (editing)
+            await ParentService.UpdateParentAsync(selectedParent!);
+        else
+            await ParentService.CreateParentAsync(selectedParent!);
+
+        selectedParent = null;
+        parents = await ParentService.GetParentsAsync();
+        StateHasChanged();  
+    }
+
+    private async Task DeleteParent(Parent parent)
+    {
+        await ParentService.DeleteParentAsync(parent.Id);
+        parents = await ParentService.GetParentsAsync();
+        StateHasChanged();  
+    }
+}
